@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Друзья</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Firebase SDK -->
+    
+</html>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import {
+  getFirestore, collection, addDoc, onSnapshot,
+  query, where, orderBy, serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+// 🔥 ВСТАВЬ СВОИ ДАННЫЕ ИЗ FIREBASE СЮДА
+const firebaseConfig = {
+  apiKey: "YOUR_API_KEY",
+  authDomain: "YOUR_AUTH_DOMAIN",
+  projectId: "YOUR_PROJECT_ID",
+  storageBucket: "YOUR_STORAGE_BUCKET",
+  messagingSenderId: "YOUR_SENDER_ID",
+  appId: "YOUR_APP_ID"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+let username = localStorage.getItem("druzya_username");
+if(!username){
+  username = prompt("Введите ваше имя:");
+  if(!username) username = "Гость";
+  localStorage.setItem("druzya_username", username);
+}
+
+let currentChat = null;
+let unsubscribe = null;
+
+window.openChat = function(name){
+  currentChat = name;
+  document.getElementById("chatName").innerText = name;
+
+  if(unsubscribe) unsubscribe();
+
+  const msgsRef = collection(db, "messages");
+  const q = query(
+    msgsRef,
+    where("chat", "==", currentChat),
+    orderBy("createdAt", "asc")
+  );
+
+  unsubscribe = onSnapshot(q, (snap)=>{
+    const box = document.getElementById("messages");
+    box.innerHTML = "";
+    snap.forEach(doc=>{
+      const m = doc.data();
+      const d = document.createElement("div");
+      d.className = "msg" + (m.user === username ? " me" : "");
+      d.innerText = m.text;
+      box.appendChild(d);
+    });
+    box.scrollTop = box.scrollHeight;
+  });
+};
+
+window.send = async function(){
+  if(!currentChat) return;
+
+  const input = document.getElementById("text");
+  const t = input.value.trim();
+  if(!t) return;
+
+  await addDoc(collection(db, "messages"), {
+    chat: currentChat,
+    user: username,
+    text: t,
+    createdAt: serverTimestamp()
+  });
+
+  input.value = "";
+};
+</script>
+
+</body>
+</html>
